@@ -11,23 +11,76 @@ Full spec: [docs/specs/](docs/specs/) (requirements, design, per-feature tasks).
 - Interactive REPL streams the model's **thinking** and **answer** live; press **Esc** to interrupt.
 - An eval suite runs each test question 3× and reports capability (`pass@3`) vs. reliability (`consistent@3`).
 
-## Setup
+## Running the prototype
 
+### Prerequisites
+- **Python 3.10+** (`python --version` to check).
+- An **Anthropic API key** — from https://console.anthropic.com/ → API Keys.
+
+### 1. Install (one time)
+
+**macOS / Linux:**
 ```bash
 git clone <repo> && cd <repo>
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env               # add your ANTHROPIC_API_KEY
 ```
 
-## Usage
+**Windows (PowerShell):**
+```powershell
+git clone <repo>; cd <repo>
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Add your API key
 
 ```bash
-python -m wikiqa            # interactive REPL (reset = clear history, quit = exit, Esc = interrupt)
-python -m wikiqa --demo     # 5 pre-selected questions, runs unattended
-python -m wikiqa --eval     # eval suite -> prints a table, writes eval-results.json
+cp .env.example .env            # Windows: copy .env.example .env
 ```
+Then edit `.env` and set:
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+(Alternatively `export ANTHROPIC_API_KEY=sk-ant-...`, or on Windows `$env:ANTHROPIC_API_KEY="sk-ant-..."`.)
+
+### 3. Run
+
+Once the venv is activated, `python` is the venv's Python. (If you skip activation, use `.\.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on macOS/Linux.)
+
+**See it work immediately — no typing needed:**
+```bash
+python -m wikiqa --demo
+```
+Runs 5 showcase questions (telephone, Berlin Wall, speed of light, capital of New Zealand, and one Wikipedia *can't* answer to show the fallback). For each you'll see the model's thinking (dimmed), the live searches (`🔍 query`), the answer with a `Source: Wikipedia – …` citation, and the articles consulted.
+
+**Ask your own questions (interactive):**
+```bash
+python -m wikiqa
+```
+```
+Wikipedia QA — ask a question. 'reset' clears history, 'quit' exits, Esc interrupts.
+> Who invented the telephone?
+Thinking…
+🔍 Alexander Graham Bell telephone inventor
+Alexander Graham Bell is credited with inventing the first practical telephone …
+Source: Wikipedia – Alexander Graham Bell
+> quit
+```
+In-session commands: **`reset`** clears history, **`quit`**/**`exit`** ends, **`Esc`** interrupts a generation.
+
+**Run the eval suite:**
+```bash
+python -m wikiqa --eval
+```
+Runs each of 20 test questions 3× and prints a table of `pass@1` / `pass@3` / `consistent@3` / `search_consistency`, then writes detailed results to `eval-results.json`. Takes a few minutes (≈60 model calls + judging).
+
+### Troubleshooting
+- **`Error: ANTHROPIC_API_KEY is not set`** — you skipped step 2; set the key in `.env` or the environment.
+- **`'python' is not recognized` / Store stub opens** — install Python from python.org (or `winget install Python.Python.3.12`), then reopen the shell.
+- **`Esc` doesn't interrupt** — interrupt handling is implemented for Windows terminals; on other platforms use `Ctrl+C` to exit.
 
 ## Models
 
