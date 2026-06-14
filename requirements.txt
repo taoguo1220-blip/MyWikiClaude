@@ -1,0 +1,6 @@
+anthropic
+httpx
+python-dotenv
+prompt_toolkit
+rich
+pytest

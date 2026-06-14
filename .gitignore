@@ -141,3 +141,12 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Python / wikiqa
+.venv/
+.env
+eval-results.json
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/

@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git ls-tree *)",
+      "Bash(claude mcp *)",
+      "PowerShell(claude mcp list)",
+      "PowerShell(\\(Get-Command claude -ErrorAction SilentlyContinue\\).Source; where.exe claude 2>$null)",
+      "PowerShell($env:PATH -split \";\" | ForEach-Object { if \\(Test-Path \"$_\\\\claude.cmd\" -or Test-Path \"$_\\\\claude.exe\"\\) { $_ } })",
+      "Read(//c/Users/tzhan/AppData/Roaming/Code/User/**)",
+      "PowerShell(node --version 2>$null)",
+      "PowerShell(nvm --version 2>$null)",
+      "PowerShell(winget list --name \"Node.js\" 2>$null)",
+      "PowerShell(node --version)",
+      "PowerShell(npm --version)",
+      "PowerShell(claude --version)",
+      "PowerShell(& \"C:\\\\Program Files\\\\nodejs\\\\npm.cmd\" root -g)",
+      "Read(//c/Users/tzhan/AppData/Roaming/npm/**)",
+      "Bash(claude --version)",
+      "Read(//c/Users/tzhan/**)",
+      "Bash(cp \"C:\\\\Users\\\\tzhan\\\\.claude\\\\backups\\\\.claude.json.backup.1780824512911\" \"C:\\\\Users\\\\tzhan\\\\.claude.json\")",
+      "Bash(code \"C:\\\\Users\\\\tzhan\\\\.claude.json\")",
+      "Bash(claude plugin *)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\tzhan",
+      "C:\\Users\\tzhan\\.claude\\backups"
+    ]
+  }
+}

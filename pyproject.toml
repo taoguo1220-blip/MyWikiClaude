@@ -1,0 +1,25 @@
+[project]
+name = "wikiqa"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic",
+    "httpx",
+    "python-dotenv",
+    "prompt_toolkit",
+    "rich",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["wikiqa*"]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: hits live MediaWiki API",
+    "e2e: live everything (Anthropic + Wikipedia)",
+]
+addopts = "-m 'not integration and not e2e'"
