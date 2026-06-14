@@ -46,6 +46,15 @@ def render_event(event: tuple) -> tuple[str, str]:
     return ("status", str(payload))
 
 
+def search_status(search_count: int, articles: list[str]) -> str:
+    """Explicit per-answer indicator of whether Wikipedia search was used."""
+    if search_count == 0:
+        return "🔎 Wikipedia search: NOT used — answered from the model's own knowledge."
+    plural = "es" if search_count != 1 else ""
+    sources = f" — sources: {', '.join(articles)}" if articles else ""
+    return f"🔎 Wikipedia search: used ({search_count} search{plural}){sources}"
+
+
 def consulted_articles(messages: list[dict]) -> list[str]:
     """Extract Wikipedia article titles from tool_result blocks in history."""
     titles = []
@@ -120,6 +129,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
 
     def worker():
         thinking_started = False
+        search_count = 0
         try:
             for event in stream_turn(
                 messages, anthropic_client=anthropic_client, http_client=http_client
@@ -127,6 +137,8 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
                 if stop.is_set():
                     raise Aborted()
                 channel, text = render_event(event)
+                if event[0] == "search":
+                    search_count += 1
                 if channel == "thinking" and not thinking_started:
                     console.print("[dim]Thinking…[/dim]")
                     thinking_started = True
@@ -136,6 +148,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
                     console.print(text, end="")
                 else:
                     console.print(text)
+            result["search_count"] = search_count
         except Aborted:
             result["aborted"] = True
 
@@ -146,8 +159,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     if result.get("aborted"):
         raise Aborted()
     articles = consulted_articles(messages[round_start:])
-    if articles:
-        console.print(f"\n[dim]Sources consulted: {', '.join(articles)}[/dim]")
+    console.print(f"\n[dim]{search_status(result.get('search_count', 0), articles)}[/dim]")
     return result.get("answer")
 
 

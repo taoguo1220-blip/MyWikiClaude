@@ -8,6 +8,7 @@ from wikiqa.repl import (
     consulted_articles,
     render_event,
     run_round,
+    search_status,
 )
 
 
@@ -82,6 +83,24 @@ def test_consulted_articles():
         ]},
     ]
     assert consulted_articles(messages) == ["Alpha", "Beta"]
+
+
+def test_search_status_not_used():
+    status = search_status(0, [])
+    assert "NOT used" in status
+    assert "model's own knowledge" in status
+
+
+def test_search_status_used_singular():
+    status = search_status(1, ["Alpha"])
+    assert "used (1 search)" in status
+    assert "NOT used" not in status
+    assert "Alpha" in status
+
+
+def test_search_status_used_plural():
+    status = search_status(2, [])
+    assert "used (2 searches)" in status
 
 
 def test_consulted_articles_current_round_only():
