@@ -8,7 +8,8 @@ def test_system_prompt_contains_key_rules():
         "up to 3 times",
         "Source: Wikipedia",
         "Based on my training knowledge",
-        "already in context",
+        "SUCCESSFUL previous Wikipedia search",  # reuse only successful searches
+        "may have been temporary",               # retry after a failed fallback
     ]:
         assert phrase in SYSTEM_PROMPT
 
