@@ -103,6 +103,14 @@ def test_search_status_used_plural():
     assert "used (2 searches)" in status
 
 
+def test_search_status_reused_context():
+    # No search this turn, but the answer cited Wikipedia -> reused from context.
+    status = search_status(0, [], cited=True)
+    assert "reused" in status
+    assert "model's own knowledge" not in status
+    assert "NOT used" not in status
+
+
 def test_consulted_articles_current_round_only():
     # A prior round searched "Alpha"; the current round (after round_start) did not search.
     messages = [

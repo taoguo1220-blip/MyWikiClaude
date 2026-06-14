@@ -11,6 +11,7 @@ import copy
 import threading
 
 from wikiqa.agent import stream_turn
+from wikiqa.citation import has_citation
 from wikiqa.tools.wikipedia import HTTP_TIMEOUT
 
 try:
@@ -46,13 +47,23 @@ def render_event(event: tuple) -> tuple[str, str]:
     return ("status", str(payload))
 
 
-def search_status(search_count: int, articles: list[str]) -> str:
-    """Explicit per-answer indicator of whether Wikipedia search was used."""
-    if search_count == 0:
-        return "🔎 Wikipedia search: NOT used — answered from the model's own knowledge."
-    plural = "es" if search_count != 1 else ""
-    sources = f" — sources: {', '.join(articles)}" if articles else ""
-    return f"🔎 Wikipedia search: used ({search_count} search{plural}){sources}"
+def search_status(search_count: int, articles: list[str], *, cited: bool = False) -> str:
+    """Explicit per-answer indicator of whether Wikipedia search was used.
+
+    Three states: searched this turn; not searched but the answer reused a prior
+    Wikipedia result from earlier in the conversation (cited); or answered purely
+    from the model's own knowledge.
+    """
+    if search_count > 0:
+        plural = "es" if search_count != 1 else ""
+        sources = f" — sources: {', '.join(articles)}" if articles else ""
+        return f"🔎 Wikipedia search: used ({search_count} search{plural}){sources}"
+    if cited:
+        return (
+            "🔎 Wikipedia search: not used this turn — reused Wikipedia information "
+            "already retrieved earlier in this conversation."
+        )
+    return "🔎 Wikipedia search: NOT used — answered from the model's own knowledge."
 
 
 def consulted_articles(messages: list[dict]) -> list[str]:
@@ -158,8 +169,10 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     t.join()
     if result.get("aborted"):
         raise Aborted()
+    answer = result.get("answer", "") or ""
     articles = consulted_articles(messages[round_start:])
-    console.print(f"\n[dim]{search_status(result.get('search_count', 0), articles)}[/dim]")
+    status = search_status(result.get("search_count", 0), articles, cited=has_citation(answer))
+    console.print(f"\n[dim]{status}[/dim]")
     return result.get("answer")
 
 
