@@ -1,11 +1,12 @@
 """Scoring: per-answer composites (Wikipedia + fallback paths) and pass@k."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
-from wikiqa.citation import has_citation  # re-exported for scorer consumers
-
 PASS_THRESHOLD = 0.70
+
+_WIKI_URL_RE = re.compile(r"en\.wikipedia\.org/wiki/", re.IGNORECASE)
 
 
 @dataclass
@@ -37,6 +38,11 @@ def keyword_coverage(answer: str, expected_facts: list[str]) -> float:
     low = answer.lower()
     hits = sum(1 for fact in expected_facts if fact.lower() in low)
     return hits / len(expected_facts)
+
+
+def has_citation(answer: str) -> bool:
+    low = answer.lower()
+    return "source: wikipedia" in low or bool(_WIKI_URL_RE.search(answer))
 
 
 def acknowledges_failure(answer: str) -> bool:

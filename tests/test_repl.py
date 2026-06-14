@@ -5,7 +5,6 @@ from wikiqa import repl
 from wikiqa.repl import (
     Aborted,
     classify_input,
-    consulted_articles,
     render_event,
     run_round,
     search_status,
@@ -71,59 +70,12 @@ def test_render_search_status():
     assert "telephone" in text
 
 
-def test_consulted_articles():
-    messages = [
-        {"role": "user", "content": "q"},
-        {"role": "assistant", "content": [Block("tool_use", name="search_wikipedia", id="t1")]},
-        {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": "t1", "content": "Title: Alpha\nURL: x\nSummary: a"},
-        ]},
-        {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": "t2", "content": "Title: Beta\nURL: y\nSummary: b"},
-        ]},
-    ]
-    assert consulted_articles(messages) == ["Alpha", "Beta"]
+def test_search_status_used():
+    assert search_status(True) == "🔎 Wikipedia search: used"
 
 
 def test_search_status_not_used():
-    status = search_status(0, [])
-    assert "NOT used" in status
-    assert "model's own knowledge" in status
-
-
-def test_search_status_used_singular():
-    status = search_status(1, ["Alpha"])
-    assert "used (1 search)" in status
-    assert "NOT used" not in status
-    assert "Alpha" in status
-
-
-def test_search_status_used_plural():
-    status = search_status(2, [])
-    assert "used (2 searches)" in status
-
-
-def test_search_status_reused_context():
-    # No search this turn, but the answer cited Wikipedia -> reused from context.
-    status = search_status(0, [], cited=True)
-    assert "reused" in status
-    assert "model's own knowledge" not in status
-    assert "NOT used" not in status
-
-
-def test_consulted_articles_current_round_only():
-    # A prior round searched "Alpha"; the current round (after round_start) did not search.
-    messages = [
-        {"role": "user", "content": "prior question"},
-        {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": "t1", "content": "Title: Alpha\nURL: x\nSummary: a"},
-        ]},
-        # round_start marks the boundary of the new round:
-        {"role": "user", "content": "calculate 2+2"},
-        {"role": "assistant", "content": [Block("text", text="4")]},
-    ]
-    round_start = 2
-    assert consulted_articles(messages[round_start:]) == []  # no leak from the prior round
+    assert search_status(False) == "🔎 Wikipedia search: not used"
 
 
 # --- T3.3 Esc interrupt + atomic discard ---

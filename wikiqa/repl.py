@@ -1,6 +1,6 @@
 """Interactive REPL: streaming display, Esc interrupt, multi-turn history.
 
-Pure orchestration (`classify_input`, `render_event`, `consulted_articles`,
+Pure orchestration (`classify_input`, `render_event`, `search_status`,
 `run_round`, `_repl_loop`) is separated from terminal I/O so it is unit-testable
 without a real terminal. `run_repl` wires the real prompt_toolkit session and
 streaming agent.
@@ -11,7 +11,6 @@ import copy
 import threading
 
 from wikiqa.agent import stream_turn
-from wikiqa.citation import has_citation
 from wikiqa.tools.wikipedia import HTTP_TIMEOUT
 
 try:
@@ -47,38 +46,9 @@ def render_event(event: tuple) -> tuple[str, str]:
     return ("status", str(payload))
 
 
-def search_status(search_count: int, articles: list[str], *, cited: bool = False) -> str:
-    """Explicit per-answer indicator of whether Wikipedia search was used.
-
-    Three states: searched this turn; not searched but the answer reused a prior
-    Wikipedia result from earlier in the conversation (cited); or answered purely
-    from the model's own knowledge.
-    """
-    if search_count > 0:
-        plural = "es" if search_count != 1 else ""
-        sources = f" — sources: {', '.join(articles)}" if articles else ""
-        return f"🔎 Wikipedia search: used ({search_count} search{plural}){sources}"
-    if cited:
-        return (
-            "🔎 Wikipedia search: not used this turn — reused Wikipedia information "
-            "already retrieved earlier in this conversation."
-        )
-    return "🔎 Wikipedia search: NOT used — answered from the model's own knowledge."
-
-
-def consulted_articles(messages: list[dict]) -> list[str]:
-    """Extract Wikipedia article titles from tool_result blocks in history."""
-    titles = []
-    for msg in messages:
-        content = msg.get("content")
-        if msg.get("role") != "user" or not isinstance(content, list):
-            continue
-        for block in content:
-            if isinstance(block, dict) and block.get("type") == "tool_result":
-                text = block.get("content", "")
-                if isinstance(text, str) and text.startswith("Title: "):
-                    titles.append(text.split("\n", 1)[0][len("Title: "):])
-    return titles
+def search_status(searched: bool) -> str:
+    """Explicit per-answer indicator of whether Wikipedia search was used this turn."""
+    return "🔎 Wikipedia search: used" if searched else "🔎 Wikipedia search: not used"
 
 
 def run_round(messages: list[dict], question: str, *, agent_call) -> str | None:
@@ -136,11 +106,10 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     """Stream a turn to the console; raise Aborted if Esc is pressed."""
     stop = threading.Event()
     result: dict = {}
-    round_start = len(messages)  # only report sources consulted in THIS round
 
     def worker():
         thinking_started = False
-        search_count = 0
+        searched = False
         try:
             for event in stream_turn(
                 messages, anthropic_client=anthropic_client, http_client=http_client
@@ -149,7 +118,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
                     raise Aborted()
                 channel, text = render_event(event)
                 if event[0] == "search":
-                    search_count += 1
+                    searched = True
                 if channel == "thinking" and not thinking_started:
                     console.print("[dim]Thinking…[/dim]")
                     thinking_started = True
@@ -159,7 +128,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
                     console.print(text, end="")
                 else:
                     console.print(text)
-            result["search_count"] = search_count
+            result["searched"] = searched
         except Aborted:
             result["aborted"] = True
 
@@ -169,10 +138,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     t.join()
     if result.get("aborted"):
         raise Aborted()
-    answer = result.get("answer", "") or ""
-    articles = consulted_articles(messages[round_start:])
-    status = search_status(result.get("search_count", 0), articles, cited=has_citation(answer))
-    console.print(f"\n[dim]{status}[/dim]")
+    console.print(f"\n[dim]{search_status(result.get('searched', False))}[/dim]")
     return result.get("answer")
 
 

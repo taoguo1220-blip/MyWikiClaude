@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from wikiqa.agent import stream_turn
-from wikiqa.citation import has_citation
-from wikiqa.repl import consulted_articles, render_event, search_status
+from wikiqa.repl import render_event, search_status
 from wikiqa.tools.wikipedia import HTTP_TIMEOUT
 
 DEMO_QUESTIONS = [
@@ -38,16 +37,14 @@ def run_demo(*, anthropic_client=None, http_client=None, console=None) -> None:
             console.print(f"\n[bold]Q: {question}[/bold]")
             messages = [{"role": "user", "content": question}]
             thinking_started = False
-            search_count = 0
-            answer = ""
+            searched = False
             for event in stream_turn(
                 messages, anthropic_client=anthropic_client, http_client=http_client
             ):
                 channel, text = render_event(event)
                 if event[0] == "search":
-                    search_count += 1
+                    searched = True
                 if event[0] == "done":
-                    answer = event[1]
                     continue
                 if channel == "thinking" and not thinking_started:
                     console.print("[dim]Thinking…[/dim]")
@@ -56,9 +53,7 @@ def run_demo(*, anthropic_client=None, http_client=None, console=None) -> None:
                     console.print(text, end="")
                 else:
                     console.print(text)
-            articles = consulted_articles(messages)
-            status = search_status(search_count, articles, cited=has_citation(answer))
-            console.print(f"\n[dim]{status}[/dim]")
+            console.print(f"\n[dim]{search_status(searched)}[/dim]")
     finally:
         if own_http:
             http_client.close()

@@ -67,14 +67,14 @@ Thinking…
 🔍 Alexander Graham Bell telephone inventor
 Alexander Graham Bell is credited with inventing the first practical telephone …
 Source: Wikipedia – Alexander Graham Bell
-🔎 Wikipedia search: used (1 search) — sources: Alexander Graham Bell
+🔎 Wikipedia search: used
 > what is 22*96?
 Thinking…
 2112
-🔎 Wikipedia search: NOT used — answered from the model's own knowledge.
+🔎 Wikipedia search: not used
 > quit
 ```
-**Every answer ends with an explicit line stating whether Wikipedia search was used** (and which articles). In-session commands: **`reset`** clears history, **`quit`**/**`exit`** ends, **`Esc`** interrupts a generation.
+The `🔍` lines show each search as it happens, and **every answer ends with an explicit `🔎 Wikipedia search: used / not used` line**. In-session commands: **`reset`** clears history, **`quit`**/**`exit`** ends, **`Esc`** interrupts a generation.
 
 **Run the eval suite:**
 ```bash
