@@ -2,6 +2,8 @@
 incrementally to eval-results.json."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from wikiqa.agent import run_turn
 from wikiqa.eval.judge import judge_quality
 from wikiqa.eval.questions import QUESTIONS
@@ -29,19 +31,33 @@ def _searched(messages) -> bool:
     return False
 
 
+def _single_run(q, *, subject_client, judge_client, http_client) -> RunResult:
+    messages = [{"role": "user", "content": q.question}]  # fresh history per run
+    answer = run_turn(messages, anthropic_client=subject_client, http_client=http_client)
+    searched = _searched(messages)
+    if q.expects_fallback:
+        llm_score = 0
+        composite = score_fallback(answer, searched)
+    else:
+        llm_score = judge_quality(q.question, answer, anthropic_client=judge_client)
+        composite = score_wikipedia(answer, q.expected_facts, searched, llm_score)
+    return RunResult(answer, searched, llm_score, composite, composite >= PASS_THRESHOLD)
+
+
 def run_question(q, *, subject_client, judge_client, http_client) -> QuestionResult:
-    runs = []
-    for _ in range(N_RUNS):
-        messages = [{"role": "user", "content": q.question}]  # fresh history per run
-        answer = run_turn(messages, anthropic_client=subject_client, http_client=http_client)
-        searched = _searched(messages)
-        if q.expects_fallback:
-            llm_score = 0
-            composite = score_fallback(answer, searched)
-        else:
-            llm_score = judge_quality(q.question, answer, anthropic_client=judge_client)
-            composite = score_wikipedia(answer, q.expected_facts, searched, llm_score)
-        runs.append(RunResult(answer, searched, llm_score, composite, composite >= PASS_THRESHOLD))
+    # The N_RUNS runs are independent (fresh history each), so run them concurrently.
+    with ThreadPoolExecutor(max_workers=N_RUNS) as pool:
+        runs = list(
+            pool.map(
+                lambda _: _single_run(
+                    q,
+                    subject_client=subject_client,
+                    judge_client=judge_client,
+                    http_client=http_client,
+                ),
+                range(N_RUNS),
+            )
+        )
     return QuestionResult(q.question, q.expects_fallback, runs, **aggregate(runs))
 
 
@@ -52,9 +68,11 @@ def run_eval(
     http_client=None,
     out_path: str = "eval-results.json",
     questions=None,
+    console=None,
 ) -> dict:
     import anthropic
     import httpx
+    from rich.console import Console
 
     if subject_client is None or judge_client is None:
         from wikiqa._env import require_api_key
@@ -67,21 +85,29 @@ def run_eval(
     subject_client = subject_client or anthropic.Anthropic()
     judge_client = judge_client or anthropic.Anthropic()
     http_client = http_client or httpx.Client(timeout=HTTP_TIMEOUT)
+    console = console or Console()
     questions = QUESTIONS if questions is None else questions
+    total = len(questions)
 
     results = []
     try:
-        for q in questions:
-            results.append(
-                run_question(
-                    q,
-                    subject_client=subject_client,
-                    judge_client=judge_client,
-                    http_client=http_client,
-                )
+        console.print(f"[bold]Running eval: {total} questions x {N_RUNS} runs each…[/bold]")
+        for i, q in enumerate(questions, 1):
+            console.print(f"[{i}/{total}] {q.question}")
+            qr = run_question(
+                q,
+                subject_client=subject_client,
+                judge_client=judge_client,
+                http_client=http_client,
+            )
+            results.append(qr)
+            console.print(
+                f"    pass@1={qr.pass_at_1:.2f}  "
+                f"pass@3={'✓' if qr.pass_at_3 else '✗'}  "
+                f"consistent@3={'✓' if qr.consistent_at_3 else '✗'}"
             )
             write_report(results, out_path)  # incremental: survive a mid-run failure
-        render_table(results)
+        render_table(results, console=console)
         return write_report(results, out_path)
     finally:
         if own_http:
