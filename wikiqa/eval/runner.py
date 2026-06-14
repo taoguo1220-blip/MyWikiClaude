@@ -56,6 +56,11 @@ def run_eval(
     import anthropic
     import httpx
 
+    if subject_client is None or judge_client is None:
+        from wikiqa._env import require_api_key
+
+        require_api_key()
+
     own_subject = subject_client is None
     own_judge = judge_client is None
     own_http = http_client is None

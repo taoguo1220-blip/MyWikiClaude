@@ -21,6 +21,11 @@ def run_demo(*, anthropic_client=None, http_client=None, console=None) -> None:
     import httpx
     from rich.console import Console
 
+    if anthropic_client is None:
+        from wikiqa._env import require_api_key
+
+        require_api_key()
+
     own_anthropic = anthropic_client is None
     own_http = http_client is None
     anthropic_client = anthropic_client or anthropic.Anthropic()

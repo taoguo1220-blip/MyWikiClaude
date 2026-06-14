@@ -157,6 +157,11 @@ def run_repl(*, anthropic_client=None, http_client=None) -> None:  # pragma: no 
     from prompt_toolkit import PromptSession
     from rich.console import Console
 
+    if anthropic_client is None:
+        from wikiqa._env import require_api_key
+
+        require_api_key()
+
     console = Console()
     own_anthropic = anthropic_client is None
     own_http = http_client is None
