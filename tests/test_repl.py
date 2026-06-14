@@ -84,6 +84,21 @@ def test_consulted_articles():
     assert consulted_articles(messages) == ["Alpha", "Beta"]
 
 
+def test_consulted_articles_current_round_only():
+    # A prior round searched "Alpha"; the current round (after round_start) did not search.
+    messages = [
+        {"role": "user", "content": "prior question"},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "Title: Alpha\nURL: x\nSummary: a"},
+        ]},
+        # round_start marks the boundary of the new round:
+        {"role": "user", "content": "calculate 2+2"},
+        {"role": "assistant", "content": [Block("text", text="4")]},
+    ]
+    round_start = 2
+    assert consulted_articles(messages[round_start:]) == []  # no leak from the prior round
+
+
 # --- T3.3 Esc interrupt + atomic discard ---
 
 def test_abort_restores_snapshot():

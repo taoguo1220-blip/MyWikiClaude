@@ -116,6 +116,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     """Stream a turn to the console; raise Aborted if Esc is pressed."""
     stop = threading.Event()
     result: dict = {}
+    round_start = len(messages)  # only report sources consulted in THIS round
 
     def worker():
         thinking_started = False
@@ -144,7 +145,7 @@ def _drive_stream(messages, *, anthropic_client, http_client, console):  # pragm
     t.join()
     if result.get("aborted"):
         raise Aborted()
-    articles = consulted_articles(messages)
+    articles = consulted_articles(messages[round_start:])
     if articles:
         console.print(f"\n[dim]Sources consulted: {', '.join(articles)}[/dim]")
     return result.get("answer")
