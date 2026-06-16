@@ -190,6 +190,8 @@ The description doubles as a prompt surface: it states *when* to use the tool an
 1. **Search** for the best title: `GET https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&srlimit=1&format=json`
 2. **Fetch summary:** `GET https://en.wikipedia.org/api/rest_v1/page/summary/{encodedTitle}`
 
+**Single-page retrieval (top-K out of scope for now).** Each `search_wikipedia` call returns exactly **one** article — the single best-matching title (`srlimit=1`), and only its lead-section summary (truncated to 1500 chars). Retrieving the top-K pages per call and synthesizing across them is **deferred, not rejected**. Rationale: start with the simplest thing that works (K=1), and keep the design open for easy adjustment — `srlimit` and the summary step are a deliberate seam, so raising K is a small, localized change. **K is a tunable parameter we'll set empirically**: once the eval suite is the yardstick, we can sweep K (1, 3, 5, …) and pick the value that improves answer quality without undue latency/token cost. Note the model can already consult multiple articles within a turn by issuing up to 3 refined searches (§4) — sequential, one page each — so single-call top-K is an optimization, not a capability gap.
+
 **Return to Claude:**
 ```
 Title: {title}
