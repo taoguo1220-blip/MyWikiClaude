@@ -18,6 +18,7 @@ build-backend = "setuptools.build_meta"
 include = ["wikiqa*"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]   # put the project root on sys.path so bare `pytest` can import wikiqa
 markers = [
     "integration: hits live MediaWiki API",
     "e2e: live everything (Anthropic + Wikipedia)",
