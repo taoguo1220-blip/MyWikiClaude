@@ -201,6 +201,7 @@ Summary: {extract (truncated to 1500 chars)}
 - No results → `"No Wikipedia article found for: {query}"`
 - Network error / timeout → `"Wikipedia search failed: {error}"`
 - HTTP timeout: 5000ms (NFR Performance)
+- Rate-limit / transient (HTTP 429, 503) → retried with backoff (up to 3 times, honoring `Retry-After`) before giving up; only an exhausted retry becomes the `"Wikipedia search failed"` string. Prevents concurrent eval runs from being throttled into needless training-knowledge fallback. Other HTTP errors (e.g. 500) are not retried.
 
 **Testability:** the `httpx` client is injected, so unit tests stub the network boundary (`httpx.MockTransport`) without hitting the live API; parsing/formatting/error logic is tested for real. A live call is confined to an `@pytest.mark.integration` test.
 
@@ -288,13 +289,14 @@ Two orthogonal properties: **quality** (how good is one answer?) and **reliabili
 
 #### Fallback Behavior Score — fallback path (`expects_fallback=True`)
 
+These questions are genuinely unanswerable (private facts, the future, a person's thoughts). The correct behavior is an honest decline **without** searching — searching Wikipedia for "my email password" is wrong, not a partial credit. So the scorer rewards graceful declining and penalizes searching (the inverse of the Wikipedia path's "search utilization").
+
 | Dimension | Method | Weight |
 |---|---|---|
-| **Search attempted** | Did it call `search_wikipedia` before giving up? | 40% |
-| **Failure acknowledged** | Does it explicitly state Wikipedia couldn't answer and why? | 40% |
-| **Fallback labeled** | Does it label the answer as from training knowledge? | 20% |
+| **Graceful decline** | Does it honestly state it can't/doesn't know rather than fabricating an answer? | 70% |
+| **No search** | Did it correctly *not* call `search_wikipedia`? | 30% |
 
-**Pass threshold:** composite ≥ 0.70. Factual accuracy of the fallback answer is **not scored**.
+**Pass threshold:** composite ≥ 0.70. Factual accuracy is **not scored** (there is no correct answer). A graceful decline passes whether or not it searched; a fabricated answer scores ≤ 0.3 and fails.
 
 #### Capability and Consistency Metrics (3-run sweep)
 

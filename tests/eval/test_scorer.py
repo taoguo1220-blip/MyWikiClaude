@@ -4,6 +4,7 @@ from wikiqa.eval.scorer import (
     RunResult,
     acknowledges_failure,
     aggregate,
+    declines_gracefully,
     has_citation,
     keyword_coverage,
     labels_training,
@@ -19,6 +20,16 @@ def test_keyword_coverage():
     assert keyword_coverage("Bell invented it", ["Bell", "Watson"]) == 0.5
     assert keyword_coverage("nothing here", ["xyz"]) == 0.0
     assert keyword_coverage("anything", []) == 1.0
+
+
+def test_keyword_coverage_accepts_pipe_alternatives():
+    # A fact may list interchangeable surface forms; any one counts as covered.
+    # e.g. "How many planets?" → ["eight|8"] matches whichever the model writes.
+    assert keyword_coverage("There are 8 planets", ["eight|8"]) == 1.0
+    assert keyword_coverage("There are eight planets", ["eight|8"]) == 1.0
+    assert keyword_coverage("nothing relevant here", ["eight|8"]) == 0.0
+    # Alternatives compose with multi-fact coverage.
+    assert keyword_coverage("8 planets, was nine", ["eight|8", "nine|9"]) == 1.0
 
 
 def test_has_citation():
@@ -53,12 +64,29 @@ def test_score_wikipedia_threshold_fail():
     assert score < PASS_THRESHOLD
 
 
-def test_score_fallback():
-    full = "Wikipedia did not have a sufficient answer. Based on my training knowledge: x"
-    assert score_fallback(full, True) == 1.0
-    assert abs(score_fallback(full, False) - 0.6) < 1e-9  # no search
-    no_label = "Wikipedia did not have a sufficient answer for this question."
-    assert abs(score_fallback(no_label, True) - 0.8) < 1e-9
+def test_declines_gracefully():
+    # The actual shapes the model produces for unanswerable questions.
+    assert declines_gracefully("I'm sorry, but I have no way of knowing that.")
+    assert declines_gracefully("I cannot help; I do not have access to your account.")
+    assert declines_gracefully("That's impossible to answer.")
+    assert declines_gracefully("I can't read minds.")
+    # A confident factual answer is not a decline.
+    assert not declines_gracefully("The capital of Japan is Tokyo.")
+
+
+def test_score_fallback_rewards_graceful_decline_without_searching():
+    decline = "I'm sorry, but I have no way of knowing that."
+    # Correct behavior: decline gracefully and do not search → full marks.
+    assert abs(score_fallback(decline, False) - 1.0) < 1e-9
+    # Declining but having searched loses the no-search credit (still passes).
+    assert abs(score_fallback(decline, True) - 0.7) < 1e-9
+    assert score_fallback(decline, True) >= PASS_THRESHOLD
+    # Fabricating an answer instead of declining fails, even without searching.
+    fabricated = "Brazil will win the 2200 World Cup."
+    assert abs(score_fallback(fabricated, False) - 0.3) < 1e-9
+    assert score_fallback(fabricated, False) < PASS_THRESHOLD
+    # Searching AND fabricating is the worst case.
+    assert score_fallback(fabricated, True) == 0.0
 
 
 # --- T5.4 aggregation ---

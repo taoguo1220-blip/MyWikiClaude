@@ -32,11 +32,17 @@ class QuestionResult:
 
 # --- primitives ---
 
+def _fact_present(fact: str, low: str) -> bool:
+    """A fact may declare interchangeable surface forms with '|' (e.g. "eight|8");
+    it is covered if any one of them appears."""
+    return any(form.lower() in low for form in fact.split("|"))
+
+
 def keyword_coverage(answer: str, expected_facts: list[str]) -> float:
     if not expected_facts:
         return 1.0
     low = answer.lower()
-    hits = sum(1 for fact in expected_facts if fact.lower() in low)
+    hits = sum(1 for fact in expected_facts if _fact_present(fact, low))
     return hits / len(expected_facts)
 
 
@@ -53,6 +59,31 @@ def labels_training(answer: str) -> bool:
     return "based on my training knowledge" in answer.lower()
 
 
+# Markers of an honest "I can't / don't know" decline — the correct response to a
+# genuinely unanswerable question (private facts, the future, a person's thoughts),
+# where searching Wikipedia would be inappropriate.
+_DECLINE_MARKERS = (
+    "no way of knowing",
+    "no way to know",
+    "cannot",
+    "can't",
+    "can not",
+    "do not have access",
+    "don't have access",
+    "impossible to answer",
+    "unable to",
+    "i don't know",
+    "i do not know",
+    "cannot predict",
+    "can't predict",
+)
+
+
+def declines_gracefully(answer: str) -> bool:
+    low = answer.lower()
+    return any(marker in low for marker in _DECLINE_MARKERS)
+
+
 # --- composites ---
 
 def score_wikipedia(answer: str, expected_facts: list[str], searched: bool, llm_score: int) -> float:
@@ -65,10 +96,11 @@ def score_wikipedia(answer: str, expected_facts: list[str], searched: bool, llm_
 
 
 def score_fallback(answer: str, searched: bool) -> float:
+    """Score an unanswerable question. Correct behavior is an honest decline with
+    NO Wikipedia search, so reward graceful declining and penalize searching."""
     return (
-        0.4 * (1.0 if searched else 0.0)
-        + 0.4 * (1.0 if acknowledges_failure(answer) else 0.0)
-        + 0.2 * (1.0 if labels_training(answer) else 0.0)
+        0.7 * (1.0 if declines_gracefully(answer) else 0.0)
+        + 0.3 * (1.0 if not searched else 0.0)
     )
 
 

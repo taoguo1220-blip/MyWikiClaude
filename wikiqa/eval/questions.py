@@ -34,7 +34,7 @@ QUESTIONS: list[Question] = [
     # Science (4)
     _wiki("What is the speed of light in a vacuum?", ["299,792,458"]),
     _wiki("What is the chemical symbol for gold?", ["Au"]),
-    _wiki("How many planets are in the Solar System?", ["eight"]),
+    _wiki("How many planets are in the Solar System?", ["eight|8"]),
     _wiki("What two elements make up water?", ["hydrogen", "oxygen"]),
     # Geography (4)
     _wiki("What is the capital of New Zealand?", ["Wellington"]),

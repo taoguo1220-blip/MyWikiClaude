@@ -11,6 +11,9 @@ SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"  # tit
 ARTICLE_URL = "https://en.wikipedia.org/wiki/{title}"                       # title spaces -> underscores
 SUMMARY_MAX_CHARS = 1500
 HTTP_TIMEOUT = 5.0  # seconds (NFR Performance)
+RETRY_STATUS = frozenset({429, 503})  # rate-limit / transient — retried (T1.5)
+MAX_RETRIES = 3
+RETRY_BACKOFF = 0.5  # seconds; doubled each attempt when no Retry-After header
 ```
 
 ### Upstream response shapes (what we parse)
@@ -90,6 +93,26 @@ Summary (`GET SUMMARY_URL`):
 - `test_search_wikipedia_timeout`: handler raises `httpx.TimeoutException` → returns `"Wikipedia search failed:"` string (never raises).
 
 **Done when:** the 4 tests pass and `search_wikipedia` never raises.
+
+---
+
+## T1.5 — Retry on rate-limiting / transient errors
+
+**Implements:** NFR Availability (Wikipedia rate-limits bursts with HTTP 429; concurrent eval runs hit this, and without backoff the agent needlessly falls back to training knowledge)
+
+**Signature:** `def _get(client: httpx.Client, url: str, **kwargs) -> httpx.Response` — used by both `_search_title` and `_fetch_summary` in place of `client.get(...)` (it injects the `User-Agent` header).
+**Behavior:**
+1. Issue `client.get(url, headers=_HEADERS, **kwargs)`.
+2. While the status is in `RETRY_STATUS` and retries remain (up to `MAX_RETRIES`), sleep then re-issue. Delay = `Retry-After` header (seconds) if present and numeric, else `RETRY_BACKOFF * 2**attempt`.
+3. Return the final response. The caller still calls `raise_for_status()`, so an exhausted retry surfaces as an `httpx.HTTPError` that `search_wikipedia` formats into its error string (never raises). Non-retry statuses (e.g. 500) are returned immediately — **not** retried.
+
+**Tests (UT, MockTransport; monkeypatch `wikipedia.time.sleep` to a no-op):**
+- `test_search_wikipedia_retries_on_429_then_succeeds`: search returns 429 twice then 200 → final result is the formatted block; search endpoint hit exactly 3 times.
+- `test_search_wikipedia_429_exhausted_returns_error`: always 429 → returns `"Wikipedia search failed:"`; total attempts == `MAX_RETRIES + 1`.
+- `test_search_wikipedia_500_not_retried`: 500 → returns error string after exactly 1 attempt.
+- `test_retry_honors_retry_after_header`: 429 with `Retry-After: 7` → first sleep == `7.0`.
+
+**Done when:** the 4 tests pass.
 
 ---
 

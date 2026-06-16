@@ -137,3 +137,68 @@ def test_search_wikipedia_timeout():
     with make_client(handler) as c:
         out = search_wikipedia("telephone", client=c)
     assert out.startswith("Wikipedia search failed:")
+
+
+# --- T1.4 retry/backoff on rate limiting (HTTP 429) ---
+
+def test_search_wikipedia_retries_on_429_then_succeeds(monkeypatch):
+    monkeypatch.setattr(wikipedia.time, "sleep", lambda _s: None)
+    search_calls = {"n": 0}
+
+    def handler(request):
+        if "/w/api.php" in request.url.path:
+            search_calls["n"] += 1
+            if search_calls["n"] < 3:
+                return httpx.Response(429, json={})
+            return httpx.Response(200, json=search_json("Telephone"))
+        return httpx.Response(200, json={"extract": "A device."})
+
+    with make_client(handler) as c:
+        out = search_wikipedia("telephone", client=c)
+    assert out.startswith("Title: Telephone")
+    assert search_calls["n"] == 3  # two 429s, third succeeds
+
+
+def test_search_wikipedia_429_exhausted_returns_error(monkeypatch):
+    monkeypatch.setattr(wikipedia.time, "sleep", lambda _s: None)
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(429, json={})
+
+    with make_client(handler) as c:
+        out = search_wikipedia("telephone", client=c)
+    assert out.startswith("Wikipedia search failed:")
+    assert calls["n"] == wikipedia.MAX_RETRIES + 1  # initial try + retries
+
+
+def test_search_wikipedia_500_not_retried():
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(500, json={})
+
+    with make_client(handler) as c:
+        out = search_wikipedia("telephone", client=c)
+    assert out.startswith("Wikipedia search failed:")
+    assert calls["n"] == 1  # non-rate-limit errors fail fast
+
+
+def test_retry_honors_retry_after_header(monkeypatch):
+    slept = []
+    monkeypatch.setattr(wikipedia.time, "sleep", lambda s: slept.append(s))
+    search_calls = {"n": 0}
+
+    def handler(request):
+        if "/w/api.php" in request.url.path:
+            search_calls["n"] += 1
+            if search_calls["n"] == 1:
+                return httpx.Response(429, headers={"Retry-After": "7"}, json={})
+            return httpx.Response(200, json=search_json("Telephone"))
+        return httpx.Response(200, json={"extract": "A device."})
+
+    with make_client(handler) as c:
+        search_wikipedia("telephone", client=c)
+    assert slept and slept[0] == 7.0

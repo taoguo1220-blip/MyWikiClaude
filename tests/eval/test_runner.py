@@ -43,8 +43,8 @@ def test_single_turn(monkeypatch):
 
 def test_fallback_uses_fallback_scorer(monkeypatch):
     def fake_run_turn(messages, **kw):
-        messages.append({"role": "assistant", "content": [Block("tool_use", name="search_wikipedia", id="t")]})
-        return "Wikipedia did not have a sufficient answer. Based on my training knowledge: x"
+        # Correct behavior for an unanswerable question: decline, do not search.
+        return "I'm sorry, but I have no way of knowing that."
 
     def boom_judge(*a, **k):
         raise AssertionError("judge should not run on fallback path")
@@ -52,7 +52,7 @@ def test_fallback_uses_fallback_scorer(monkeypatch):
     monkeypatch.setattr(runner, "run_turn", fake_run_turn)
     monkeypatch.setattr(runner, "judge_quality", boom_judge)
     result = runner.run_question(FALLBACK_Q, subject_client=None, judge_client=None, http_client=None)
-    assert result.runs[0].composite == 1.0  # search + ack + label
+    assert result.runs[0].composite == 1.0  # graceful decline (0.7) + no search (0.3)
     assert result.runs[0].passed
 
 
