@@ -35,11 +35,11 @@ def summarize(results) -> dict:
         agg = {k: 0.0 for k in METRIC_KEYS}
     else:
         agg = {
-            "pass_at_1": mean(r.pass_at_1 for r in results),
-            "pass_at_3": mean(1.0 if r.pass_at_3 else 0.0 for r in results),
-            "consistent_at_3": mean(1.0 if r.consistent_at_3 else 0.0 for r in results),
-            "search_consistency": mean(1.0 if r.search_consistency else 0.0 for r in results),
-            "capability_gap": mean(r.capability_gap for r in results),
+            "pass_at_1": round(mean(r.pass_at_1 for r in results), 4),
+            "pass_at_3": round(mean(1.0 if r.pass_at_3 else 0.0 for r in results), 4),
+            "consistent_at_3": round(mean(1.0 if r.consistent_at_3 else 0.0 for r in results), 4),
+            "search_consistency": round(mean(1.0 if r.search_consistency else 0.0 for r in results), 4),
+            "capability_gap": round(mean(r.capability_gap for r in results), 4),
         }
     return {"questions": [_question_dict(r) for r in results], "aggregate": agg}
 

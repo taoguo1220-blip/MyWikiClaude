@@ -87,20 +87,23 @@ def declines_gracefully(answer: str) -> bool:
 # --- composites ---
 
 def score_wikipedia(answer: str, expected_facts: list[str], searched: bool, llm_score: int) -> float:
-    return (
+    # round() tidies binary-float drift in the weighted sum (e.g. 1.0000000000000002).
+    return round(
         0.4 * keyword_coverage(answer, expected_facts)
         + 0.2 * (1.0 if searched else 0.0)
         + 0.3 * (llm_score / 5)
-        + 0.1 * (1.0 if has_citation(answer) else 0.0)
+        + 0.1 * (1.0 if has_citation(answer) else 0.0),
+        4,
     )
 
 
 def score_fallback(answer: str, searched: bool) -> float:
     """Score an unanswerable question. Correct behavior is an honest decline with
     NO Wikipedia search, so reward graceful declining and penalize searching."""
-    return (
+    return round(
         0.7 * (1.0 if declines_gracefully(answer) else 0.0)
-        + 0.3 * (1.0 if not searched else 0.0)
+        + 0.3 * (1.0 if not searched else 0.0),
+        4,
     )
 
 
